@@ -11,10 +11,20 @@ const hysteresisInput = document.getElementById('hysteresis');
 const thresholdVal = document.getElementById('thresholdVal');
 const hysteresisVal = document.getElementById('hysteresisVal');
 
+const recStartBtn = document.getElementById('recStart');
+const recEndBtn = document.getElementById('recEnd');
+const recBadge = document.getElementById('recBadge');
+const countdownEl = document.getElementById('countdown');
+const summary = document.getElementById('summary');
+const appCountOut = document.getElementById('appCountOut');
+const actualInput = document.getElementById('actualCount');
+const resultEl = document.getElementById('result');
+const historyEl = document.getElementById('history');
+
 const DEFAULTS = { threshold: 150, hysteresis: 15 };
 const STORAGE_KEY = 'rakaatSettings';
+const SESSIONS_KEY = 'rakaatSessions';
 
-// सेव की हुई सेटिंग्स पढ़ें, न हों तो डिफ़ॉल्ट
 function loadSettings() {
   try {
     const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
@@ -31,11 +41,31 @@ function saveSettings() {
   } catch (e) {}
 }
 
+function loadSessions() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(SESSIONS_KEY));
+    if (Array.isArray(saved)) return saved;
+  } catch (e) {}
+  return [];
+}
+
+function saveSessions() {
+  try {
+    localStorage.setItem(SESSIONS_KEY, JSON.stringify(sessions));
+  } catch (e) {}
+}
+
 const settings = loadSettings();
+const sessions = loadSessions();
 let state = 'STANDING';
 let count = 0;
+let manualRukuCount = 0;
 
-// स्लाइडर को मौजूदा वैल्यू दिखाएँ
+// रिकॉर्ड मोड की स्थिति
+let recording = false;
+let recordStartCount = 0;
+let lastSessionCount = 0;
+
 function syncPanelUI() {
   thresholdInput.value = settings.threshold;
   hysteresisInput.value = settings.hysteresis;
@@ -59,8 +89,18 @@ hysteresisInput.addEventListener('input', () => {
   saveSettings();
 });
 
+document.getElementById('markRuku').addEventListener('click', () => {
+  manualRukuCount++;
+  statusEl.textContent = `आपकी गिनती (हाथ से): ${manualRukuCount} | ऐप की गिनती: ${count}`;
+});
+
 document.getElementById('resetCount').addEventListener('click', () => {
+  if (recording) {
+    statusEl.textContent = 'रिकॉर्डिंग के दौरान गिनती रीसेट नहीं होगी';
+    return;
+  }
   count = 0;
+  manualRukuCount = 0;
   state = 'STANDING';
   countEl.textContent = 'रकात: 0';
 });
@@ -71,7 +111,92 @@ document.getElementById('resetDefaults').addEventListener('click', () => {
   saveSettings();
 });
 
-// तीन बिंदुओं (a, b, c) के बीच b पर बना कोण
+// रिकॉर्ड शुरू: 5 सेकंड की उलटी गिनती, फिर कैप्चर
+recStartBtn.addEventListener('click', () => {
+  if (recording || countdownEl.style.display === 'flex') return;
+  let left = 5;
+  countdownEl.style.display = 'flex';
+  countdownEl.textContent = left;
+  const timer = setInterval(() => {
+    left--;
+    if (left > 0) {
+      countdownEl.textContent = left;
+    } else {
+      clearInterval(timer);
+      countdownEl.style.display = 'none';
+      recording = true;
+      recordStartCount = count;
+      recStartBtn.style.display = 'none';
+      recEndBtn.style.display = 'block';
+      recBadge.style.display = 'block';
+      statusEl.textContent = 'रिकॉर्डिंग चालू है';
+    }
+  }, 1000);
+});
+
+// नमाज़ खत्म: सारांश दिखाएँ
+recEndBtn.addEventListener('click', () => {
+  recording = false;
+  lastSessionCount = count - recordStartCount;
+  recEndBtn.style.display = 'none';
+  recBadge.style.display = 'none';
+  recStartBtn.style.display = 'block';
+
+  appCountOut.textContent = lastSessionCount;
+  actualInput.value = '';
+  resultEl.textContent = '';
+  renderHistory();
+  summary.style.display = 'block';
+});
+
+document.getElementById('closeSummary').addEventListener('click', () => {
+  summary.style.display = 'none';
+});
+
+document.getElementById('saveSession').addEventListener('click', () => {
+  const actual = Number(actualInput.value);
+  if (!actual || actual < 1) {
+    resultEl.textContent = 'असल रकात की संख्या लिखें';
+    return;
+  }
+
+  const diff = lastSessionCount - actual;
+  const sign = diff > 0 ? `+${diff}` : `${diff}`;
+  sessions.push({
+    date: new Date().toLocaleString('hi-IN'),
+    app: lastSessionCount,
+    actual: actual,
+    diff: diff,
+    threshold: settings.threshold,
+    hysteresis: settings.hysteresis
+  });
+  saveSessions();
+
+  let tip = '';
+  if (diff === 0) {
+    tip = 'गिनती बिल्कुल सही रही।';
+  } else if (diff > 0) {
+    tip = 'ऐप ज़्यादा गिन रहा है। रुकू कोण थोड़ा कम करके देखें।';
+  } else {
+    tip = 'ऐप कम गिन रहा है। रुकू कोण थोड़ा बढ़ाकर देखें।';
+  }
+
+  resultEl.textContent = `ऐप ने ${lastSessionCount} गिने, असल ${actual}, अंतर ${sign}। ${tip}`;
+  renderHistory();
+  actualInput.value = '';
+});
+
+function renderHistory() {
+  if (sessions.length === 0) {
+    historyEl.textContent = 'अभी कोई सेव नमाज़ नहीं है।';
+    return;
+  }
+  const last = sessions.slice(-5).reverse();
+  historyEl.innerHTML = '<b>पिछली नमाज़ें:</b><br>' + last.map(s =>
+    `${s.date}: ऐप ${s.app}, असल ${s.actual}, अंतर ${s.diff > 0 ? '+' : ''}${s.diff} (सीमा ${s.threshold}°, हिस्टेरिसिस ${s.hysteresis}°)`
+  ).join('<br>');
+}
+
 function angle(a, b, c) {
   const abx = a.x - b.x, aby = a.y - b.y;
   const cbx = c.x - b.x, cby = c.y - b.y;
@@ -105,14 +230,12 @@ pose.onResults((results) => {
     drawConnectors(ctx, results.poseLandmarks, POSE_CONNECTIONS, { color: '#00FF00', lineWidth: 3 });
     drawLandmarks(ctx, results.poseLandmarks, { color: '#FF0000', radius: 4 });
 
-    // दायाँ पक्ष: shoulder(12), hip(24), knee(26)
     const lm = results.poseLandmarks;
     const visible = lm[12].visibility > 0.5 && lm[24].visibility > 0.5 && lm[26].visibility > 0.5;
 
     if (visible) {
       const ang = angle(lm[12], lm[24], lm[26]);
 
-      // हर फ़्रेम पर ताज़ा सेटिंग्स इस्तेमाल होती हैं
       if (state === 'STANDING' && ang < settings.threshold) {
         state = 'RUKU';
       } else if (state === 'RUKU' && ang > settings.threshold + settings.hysteresis) {
@@ -121,7 +244,11 @@ pose.onResults((results) => {
         countEl.textContent = `रकात: ${count}`;
       }
 
-      statusEl.textContent = `कोण: ${Math.round(ang)}° | सीमा: ${settings.threshold}° | ${state === 'RUKU' ? 'रुकू' : 'खड़े'}`;
+      if (recording) {
+        statusEl.textContent = `रिकॉर्ड: ${count - recordStartCount} रुकू | कोण: ${Math.round(ang)}°`;
+      } else {
+        statusEl.textContent = `कोण: ${Math.round(ang)}° | सीमा: ${settings.threshold}° | ${state === 'RUKU' ? 'रुकू' : 'खड़े'}`;
+      }
     } else {
       statusEl.textContent = 'शरीर पूरा दिखने दें (साइड से खड़े हों)';
     }
