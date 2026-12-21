@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>रकात काउंटर</title>
+  <style>
+    body { margin: 0; background: #111; color: #fff; font-family: sans-serif; text-align: center; }
+    .wrap { position: relative; width: 100%; max-width: 640px; margin: 0 auto; }
+    video { display: none; }
+    canvas { width: 100%; height: auto; display: block; }
+    #count { position: absolute; top: 10px; left: 0; right: 0; font-size: 48px; font-weight: bold; color: #0f0; text-shadow: 0 0 6px #000; }
+    #status { position: absolute; bottom: 10px; left: 0; right: 0; font-size: 18px; text-shadow: 0 0 4px #000; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <video id="video" playsinline></video>
+    <canvas id="canvas"></canvas>
+    <div id="count">रकात: 0</div>
+    <div id="status">कैमरा शुरू हो रहा है...</div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/drawing_utils/drawing_utils.js" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/pose/pose.js" crossorigin="anonymous"></script>
+  <script src="app.js"></script>
+</body>
+</html>
