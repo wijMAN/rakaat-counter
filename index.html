@@ -10,7 +10,18 @@
     video { display: none; }
     canvas { width: 100%; height: auto; display: block; }
     #count { position: absolute; top: 10px; left: 0; right: 0; font-size: 48px; font-weight: bold; color: #0f0; text-shadow: 0 0 6px #000; }
-    #status { position: absolute; bottom: 10px; left: 0; right: 0; font-size: 18px; text-shadow: 0 0 4px #000; }
+    #status { position: absolute; bottom: 10px; left: 0; right: 0; font-size: 16px; text-shadow: 0 0 4px #000; }
+    #gear { position: absolute; top: 10px; right: 10px; z-index: 5; font-size: 28px; background: rgba(0,0,0,0.5); border: none; color: #fff; border-radius: 8px; padding: 4px 10px; cursor: pointer; }
+
+    #panel { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.9); z-index: 10; padding: 20px; box-sizing: border-box; overflow-y: auto; }
+    #panel h2 { margin-top: 10px; }
+    .row { margin: 22px auto; max-width: 420px; text-align: left; }
+    .row label { display: block; font-size: 18px; margin-bottom: 8px; }
+    .row input[type=range] { width: 100%; }
+    .btn { display: block; width: 100%; max-width: 420px; margin: 12px auto; padding: 14px; font-size: 16px; border: none; border-radius: 8px; background: #333; color: #fff; cursor: pointer; }
+    .btn.primary { background: #1a7f37; }
+    .btn.danger { background: #8a2b2b; }
+    .hint { font-size: 13px; color: #aaa; max-width: 420px; margin: 0 auto; }
   </style>
 </head>
 <body>
@@ -19,6 +30,27 @@
     <canvas id="canvas"></canvas>
     <div id="count">रकात: 0</div>
     <div id="status">कैमरा शुरू हो रहा है...</div>
+    <button id="gear" aria-label="सेटिंग्स">⚙️</button>
+  </div>
+
+  <div id="panel">
+    <h2>सेटिंग्स</h2>
+
+    <div class="row">
+      <label>रुकू कोण: <span id="thresholdVal"></span>°</label>
+      <input type="range" id="threshold" min="100" max="170" step="1">
+      <p class="hint">कम करने पर रुकू और सख़्त माना जाएगा। गिनती ज़्यादा आए तो कम करें, कम आए तो बढ़ाएँ।</p>
+    </div>
+
+    <div class="row">
+      <label>हिस्टेरिसिस: <span id="hysteresisVal"></span>°</label>
+      <input type="range" id="hysteresis" min="5" max="40" step="1">
+      <p class="hint">खड़े-खड़े हिलने से होने वाली गलत गिनती रोकता है। खड़े होते समय गिनती ज़्यादा बढ़े तो बढ़ाएँ।</p>
+    </div>
+
+    <button class="btn danger" id="resetCount">गिनती रीसेट करें</button>
+    <button class="btn" id="resetDefaults">डिफ़ॉल्ट पर वापस</button>
+    <button class="btn primary" id="closePanel">बंद करें</button>
   </div>
 
   <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>

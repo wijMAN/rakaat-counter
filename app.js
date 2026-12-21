@@ -4,10 +4,72 @@ const ctx = canvas.getContext('2d');
 const countEl = document.getElementById('count');
 const statusEl = document.getElementById('status');
 
-const RUKU_THRESHOLD = 150; // इसे अपने कैमरे के हिसाब से टेस्ट करके बदलें
-const HYSTERESIS = 15;
+const panel = document.getElementById('panel');
+const gear = document.getElementById('gear');
+const thresholdInput = document.getElementById('threshold');
+const hysteresisInput = document.getElementById('hysteresis');
+const thresholdVal = document.getElementById('thresholdVal');
+const hysteresisVal = document.getElementById('hysteresisVal');
+
+const DEFAULTS = { threshold: 150, hysteresis: 15 };
+const STORAGE_KEY = 'rakaatSettings';
+
+// सेव की हुई सेटिंग्स पढ़ें, न हों तो डिफ़ॉल्ट
+function loadSettings() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
+    if (saved && typeof saved.threshold === 'number' && typeof saved.hysteresis === 'number') {
+      return saved;
+    }
+  } catch (e) {}
+  return { ...DEFAULTS };
+}
+
+function saveSettings() {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(settings));
+  } catch (e) {}
+}
+
+const settings = loadSettings();
 let state = 'STANDING';
 let count = 0;
+
+// स्लाइडर को मौजूदा वैल्यू दिखाएँ
+function syncPanelUI() {
+  thresholdInput.value = settings.threshold;
+  hysteresisInput.value = settings.hysteresis;
+  thresholdVal.textContent = settings.threshold;
+  hysteresisVal.textContent = settings.hysteresis;
+}
+syncPanelUI();
+
+gear.addEventListener('click', () => { panel.style.display = 'block'; });
+document.getElementById('closePanel').addEventListener('click', () => { panel.style.display = 'none'; });
+
+thresholdInput.addEventListener('input', () => {
+  settings.threshold = Number(thresholdInput.value);
+  thresholdVal.textContent = settings.threshold;
+  saveSettings();
+});
+
+hysteresisInput.addEventListener('input', () => {
+  settings.hysteresis = Number(hysteresisInput.value);
+  hysteresisVal.textContent = settings.hysteresis;
+  saveSettings();
+});
+
+document.getElementById('resetCount').addEventListener('click', () => {
+  count = 0;
+  state = 'STANDING';
+  countEl.textContent = 'रकात: 0';
+});
+
+document.getElementById('resetDefaults').addEventListener('click', () => {
+  Object.assign(settings, DEFAULTS);
+  syncPanelUI();
+  saveSettings();
+});
 
 // तीन बिंदुओं (a, b, c) के बीच b पर बना कोण
 function angle(a, b, c) {
@@ -50,15 +112,16 @@ pose.onResults((results) => {
     if (visible) {
       const ang = angle(lm[12], lm[24], lm[26]);
 
-      if (state === 'STANDING' && ang < RUKU_THRESHOLD) {
+      // हर फ़्रेम पर ताज़ा सेटिंग्स इस्तेमाल होती हैं
+      if (state === 'STANDING' && ang < settings.threshold) {
         state = 'RUKU';
-      } else if (state === 'RUKU' && ang > RUKU_THRESHOLD + HYSTERESIS) {
+      } else if (state === 'RUKU' && ang > settings.threshold + settings.hysteresis) {
         state = 'STANDING';
         count++;
         countEl.textContent = `रकात: ${count}`;
       }
 
-      statusEl.textContent = `कोण: ${Math.round(ang)}° | स्थिति: ${state === 'RUKU' ? 'रुकू' : 'खड़े'}`;
+      statusEl.textContent = `कोण: ${Math.round(ang)}° | सीमा: ${settings.threshold}° | ${state === 'RUKU' ? 'रुकू' : 'खड़े'}`;
     } else {
       statusEl.textContent = 'शरीर पूरा दिखने दें (साइड से खड़े हों)';
     }
@@ -77,4 +140,4 @@ const camera = new Camera(video, {
 
 camera.start()
   .then(() => { statusEl.textContent = 'तैयार है, नमाज़ शुरू करें'; })
-  .catch(() => { statusEl.textContent = 'कैमरा की अनुमति दें'; });ṇ
+  .catch(() => { statusEl.textContent = 'कैमरा की अनुमति दें'; });
